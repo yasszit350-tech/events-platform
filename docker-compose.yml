@@ -1,0 +1,76 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: events
+      POSTGRES_PASSWORD: events
+      POSTGRES_DB: postgres
+    ports: ["5432:5432"]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U events -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    ports: ["5672:5672", "15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+  auth-service:
+    build:
+      context: .
+      dockerfile: auth-service/Dockerfile
+    ports: ["8080:8080"]
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-VGhpc0lzQURlbW9TZWNyZXRLZXlGb3JEZXZlbG9wbWVudE9ubHk=}
+      APP_USERNAME: ${APP_USERNAME:-demo}
+      APP_PASSWORD: ${APP_PASSWORD:-change-me}
+  catalog-service:
+    build:
+      context: .
+      dockerfile: catalog-service/Dockerfile
+    ports: ["8081:8081"]
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/catalog_db
+      DB_USER: events
+      DB_PASSWORD: events
+      JWT_SECRET: ${JWT_SECRET:-VGhpc0lzQURlbW9TZWNyZXRLZXlGb3JEZXZlbG9wbWVudE9ubHk=}
+    depends_on: { postgres: { condition: service_healthy } }
+  booking-service:
+    build:
+      context: .
+      dockerfile: booking-service/Dockerfile
+    ports: ["8082:8082"]
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/booking_db
+      DB_USER: events
+      DB_PASSWORD: events
+      RABBITMQ_HOST: rabbitmq
+      CATALOG_URL: http://catalog-service:8081
+      JWT_SECRET: ${JWT_SECRET:-VGhpc0lzQURlbW9TZWNyZXRLZXlGb3JEZXZlbG9wbWVudE9ubHk=}
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      catalog-service: { condition: service_started }
+  ticket-service:
+    build:
+      context: .
+      dockerfile: ticket-service/Dockerfile
+    ports: ["8083:8083"]
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/ticket_db
+      DB_USER: events
+      DB_PASSWORD: events
+      RABBITMQ_HOST: rabbitmq
+      JWT_SECRET: ${JWT_SECRET:-VGhpc0lzQURlbW9TZWNyZXRLZXlGb3JEZXZlbG9wbWVudE9ubHk=}
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+volumes:
+  postgres_data:

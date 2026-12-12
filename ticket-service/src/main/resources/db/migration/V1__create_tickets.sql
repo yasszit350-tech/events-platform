@@ -1,0 +1,7 @@
+CREATE TABLE tickets (
+ id BIGSERIAL PRIMARY KEY,
+ booking_id BIGINT NOT NULL UNIQUE,
+ event_id BIGINT NOT NULL,
+ customer_email VARCHAR(180) NOT NULL,
+ issued_at TIMESTAMP WITH TIME ZONE NOT NULL
+);

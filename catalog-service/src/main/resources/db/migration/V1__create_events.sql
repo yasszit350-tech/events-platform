@@ -1,0 +1,7 @@
+CREATE TABLE events (
+ id BIGSERIAL PRIMARY KEY,
+ title VARCHAR(120) NOT NULL,
+ venue VARCHAR(120) NOT NULL,
+ starts_at TIMESTAMP NOT NULL,
+ capacity INTEGER NOT NULL CHECK (capacity > 0)
+);
